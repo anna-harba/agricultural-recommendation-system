@@ -1,5 +1,42 @@
 
+
 services:
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.mlflow
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./mlflow.db:/app/mlflow.db
+      - ./mlartifacts:/app/mlartifacts
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri
+      - sqlite:////app/mlflow.db
+      - --artifacts-destination
+      - /app/mlartifacts
+      - --serve-artifacts
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --allowed-hosts
+      - "mlflow:5000,localhost:*,127.0.0.1:*"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+
   api:
     build:
       context: .
@@ -7,10 +44,13 @@ services:
     ports:
       - "8000:8000"
     environment:
-      MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
       MODEL_ID: m-dd054fa0aee24a9da32ed9552036ad54
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
+    depends_on:
+      mlflow:
+        condition: service_healthy
 
   streamlit:
     build:
@@ -22,5 +62,3 @@ services:
       API_URL: http://api:8000
     depends_on:
       - api
-
-

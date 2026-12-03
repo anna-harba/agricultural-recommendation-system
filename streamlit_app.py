@@ -146,37 +146,62 @@ if page == "Predict":
             "Predict Yield"
         )
 
+    # Zone réservée aux résultats
+    result_placeholder = st.empty()
+
     if submitted:
 
+        # Effacer l'ancien résultat
+        result_placeholder.empty()
+
         try:
-            response = requests.post(
-                f"{API_URL}/predict",
-                json=data,
-                timeout=30
-            )
 
-            response.raise_for_status()
+            # Afficher un message pendant le calcul
+            with result_placeholder.container():
 
-            result = response.json()
+                with st.spinner("Calculating prediction..."):
 
-            st.success("Prediction successful!")
+                    response = requests.post(
+                        f"{API_URL}/predict",
+                        json=data,
+                        timeout=30
+                    )
 
-            st.write(
-                f"**Selected Crop:** {result['crop']}"
-            )
+                    response.raise_for_status()
 
-            st.metric(
-                "Predicted Yield (tonnes/hectare)",
-                f"{result['predicted_yield']:.3f}"
-            )
+                    result = response.json()
+
+                    crop = result["crop"]
+                    predicted_yield = float(
+                        result["predicted_yield"]
+                    )
+
+            # Remplacer le message d'attente
+            result_placeholder.empty()
+
+            # Afficher le nouveau résultat
+            with result_placeholder.container():
+
+                st.success("Prediction successful!")
+
+                st.write(
+                    f"**Selected Crop:** {crop}"
+                )
+
+                st.metric(
+                    "Predicted Yield (tonnes/hectare)",
+                    f"{predicted_yield:.3f}"
+                )
 
         except requests.RequestException as e:
-            st.error(
+
+            result_placeholder.error(
                 f"API connection error: {e}"
             )
 
         except (KeyError, TypeError, ValueError) as e:
-            st.error(
+
+            result_placeholder.error(
                 f"Unexpected API response: {e}"
             )
 
@@ -204,73 +229,101 @@ elif page == "Recommend":
             "Recommend Crop"
         )
 
+    # Zone réservée aux recommandations
+    result_placeholder = st.empty()
+
     if submitted:
 
+        # Effacer l'ancienne recommandation
+        result_placeholder.empty()
+
         try:
-            response = requests.post(
-                f"{API_URL}/recommend",
-                json=data,
-                timeout=30
-            )
 
-            response.raise_for_status()
+            # Afficher un message pendant le calcul
+            with result_placeholder.container():
 
-            result = response.json()
+                with st.spinner("Generating recommendation..."):
 
-            st.success(
-                "Recommendation generated successfully!"
-            )
+                    response = requests.post(
+                        f"{API_URL}/recommend",
+                        json=data,
+                        timeout=30
+                    )
 
-            st.subheader("Recommended Crop")
+                    response.raise_for_status()
 
-            st.write(
-                f"🌾 **{result['recommended_crop']}**"
-            )
+                    result = response.json()
 
-            st.metric(
-                "Predicted Yield (tonnes/hectare)",
-                f"{result['predicted_yield']:.3f}"
-            )
+                    recommended_crop = result[
+                        "recommended_crop"
+                    ]
 
-            st.subheader("Crop Ranking")
+                    predicted_yield = float(
+                        result["predicted_yield"]
+                    )
 
-            predictions = pd.DataFrame(
-                result["all_predictions"]
-            )
+                    predictions = pd.DataFrame(
+                        result["all_predictions"]
+                    )
 
-            predictions = predictions.sort_values(
-                by="Predicted_Yield",
-                ascending=False
-            )
+                    predictions = predictions.sort_values(
+                        by="Predicted_Yield",
+                        ascending=False
+                    )
 
-            st.dataframe(
-                predictions,
-                hide_index=True,
-                use_container_width=True
-            )
+            # Remplacer le message d'attente
+            result_placeholder.empty()
 
-            st.subheader(
-                "Predicted Yield Comparison"
-            )
+            # Afficher la nouvelle recommandation
+            with result_placeholder.container():
 
-            st.bar_chart(
-                predictions.set_index("Crop")[
-                    "Predicted_Yield"
-                ]
-            )
+                st.success(
+                    "Recommendation generated successfully!"
+                )
 
-            st.caption(
-                "Recommendations are based on predicted "
-                "yield only. Small differences between "
-                "crops may not be agronomically significant."
-            )
+                st.subheader("Recommended Crop")
+
+                st.write(
+                    f"🌾 **{recommended_crop}**"
+                )
+
+                st.metric(
+                    "Predicted Yield (tonnes/hectare)",
+                    f"{predicted_yield:.3f}"
+                )
+
+                st.subheader("Crop Ranking")
+
+                st.dataframe(
+                    predictions,
+                    hide_index=True,
+                    use_container_width=True
+                )
+
+                st.subheader(
+                    "Predicted Yield Comparison"
+                )
+
+                st.bar_chart(
+                    predictions.set_index("Crop")[
+                        "Predicted_Yield"
+                    ]
+                )
+
+                st.caption(
+                    "Recommendations are based on predicted "
+                    "yield only. Small differences between "
+                    "crops may not be agronomically significant."
+                )
 
         except requests.RequestException as e:
-            st.error(
+
+            result_placeholder.error(
                 f"API connection error: {e}"
             )
 
         except (KeyError, TypeError, ValueError) as e:
-            st.error(
+
+            result_placeholder.error(
                 f"Unexpected API response: {e}"
             )
