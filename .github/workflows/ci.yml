@@ -1,4 +1,5 @@
 
+
 name: Agricultural Recommendation CI/CD
 
 on:
@@ -13,11 +14,11 @@ on:
 jobs:
 
   # ==========================================
-  # ETAPE 1 : TESTS AUTOMATIQUES
+  # ETAPE 1 : TEST
   # ==========================================
 
   tests:
-    name: Run API Tests
+    name: Test
 
     runs-on: ubuntu-latest
 
@@ -45,11 +46,11 @@ jobs:
           python -m pytest tests/ -v
 
   # ==========================================
-  # ETAPE 2 : BUILD ET PUBLICATION DOCKER
+  # ETAPE 2 : BUILD
   # ==========================================
 
   docker-build:
-    name: Build and Publish Docker Images
+    name: Build
 
     runs-on: ubuntu-latest
 
@@ -57,54 +58,104 @@ jobs:
 
     permissions:
       contents: read
-      packages: write
 
     steps:
 
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # Construction de l'image FastAPI
+      - name: Build FastAPI
+        run: |
+          docker build \
+            -f Dockerfile \
+            -t ghcr.io/anna-harba/agricultural-api:${{ github.sha }} .
 
-      # Connexion à GitHub Container Registry
+      # Construction de l'image Streamlit
+      - name: Build Streamlit
+        run: |
+          docker build \
+            -f Dockerfile.streamlit \
+            -t ghcr.io/anna-harba/agricultural-streamlit:${{ github.sha }} .
+
+      # Construction de l'image MLflow
+      - name: Build MLflow
+        run: |
+          docker build \
+            -f Dockerfile.mlflow \
+            -t ghcr.io/anna-harba/agricultural-mlflow:${{ github.sha }} .
+
+      # Sauvegarder les images Docker
+      - name: Save Docker images
+        run: |
+          mkdir -p docker-images
+
+          docker save \
+            ghcr.io/anna-harba/agricultural-api:${{ github.sha }} \
+            ghcr.io/anna-harba/agricultural-streamlit:${{ github.sha }} \
+            ghcr.io/anna-harba/agricultural-mlflow:${{ github.sha }} \
+            | gzip > docker-images/images.tar.gz
+
+      # Transférer les images vers le job Deploy
+      - name: Upload Docker images
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-images
+          path: docker-images/images.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  # ==========================================
+  # ETAPE 3 : DEPLOY - PUBLICATION GHCR
+  # ==========================================
+
+  deploy:
+    name: Deploy
+
+    runs-on: ubuntu-latest
+
+    needs: docker-build
+
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+
+      # Récupérer les images construites
+      - name: Download Docker images
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+          path: docker-images
+
+      # Charger les images Docker
+      - name: Load Docker images
+        run: |
+          docker load -i docker-images/images.tar.gz
+
+      # Connexion sécurisée à GHCR
       - name: Login to GHCR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # FastAPI
-      - name: Build and publish FastAPI
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile
-          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-          tags: |
-            ghcr.io/anna-harba/agricultural-api:latest
-            ghcr.io/anna-harba/agricultural-api:${{ github.sha }}
+      # Publier les trois images Docker
+      - name: Publish Docker images
+        run: |
+          for service in api streamlit mlflow; do
 
-      # Streamlit
-      - name: Build and publish Streamlit
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile.streamlit
-          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-          tags: |
-            ghcr.io/anna-harba/agricultural-streamlit:latest
-            ghcr.io/anna-harba/agricultural-streamlit:${{ github.sha }}
+            IMAGE="ghcr.io/anna-harba/agricultural-${service}"
 
-      # MLflow
-      - name: Build and publish MLflow
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile.mlflow
-          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-          tags: |
-            ghcr.io/anna-harba/agricultural-mlflow:latest
-            ghcr.io/anna-harba/agricultural-mlflow:${{ github.sha }}
+            docker tag \
+              "${IMAGE}:${{ github.sha }}" \
+              "${IMAGE}:latest"
+
+            docker push "${IMAGE}:${{ github.sha }}"
+            docker push "${IMAGE}:latest"
+
+          done
