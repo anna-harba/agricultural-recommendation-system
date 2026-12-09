@@ -1,15 +1,22 @@
 
-
 services:
+
+  # ==========================================
+  # SERVICE MLFLOW
+  # ==========================================
+
   mlflow:
     build:
-      context: .
-      dockerfile: Dockerfile.mlflow
+      context: ./mlflow
+      dockerfile: Dockerfile
+
     ports:
       - "127.0.0.1:5000:5000"
+
     volumes:
       - ./mlflow.db:/app/mlflow.db
       - ./mlartifacts:/app/mlartifacts
+
     command:
       - mlflow
       - server
@@ -26,6 +33,7 @@ services:
       - "1"
       - --allowed-hosts
       - "mlflow:5000,localhost:*,127.0.0.1:*"
+
     healthcheck:
       test:
         - CMD
@@ -37,28 +45,42 @@ services:
       retries: 5
       start_period: 60s
 
+  # ==========================================
+  # SERVICE FASTAPI
+  # ==========================================
+
   api:
     build:
-      context: .
+      context: ./api
       dockerfile: Dockerfile
+
     ports:
       - "8000:8000"
+
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MODEL_ID: m-dd054fa0aee24a9da32ed9552036ad54
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
+
     depends_on:
       mlflow:
         condition: service_healthy
 
+  # ==========================================
+  # SERVICE STREAMLIT
+  # ==========================================
+
   streamlit:
     build:
-      context: .
-      dockerfile: Dockerfile.streamlit
+      context: ./streamlit
+      dockerfile: Dockerfile
+
     ports:
       - "8501:8501"
+
     environment:
       API_URL: http://api:8000
+
     depends_on:
       - api

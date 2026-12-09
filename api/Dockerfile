@@ -12,7 +12,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copier le code de l'API
-COPY api/ ./api/
+COPY main.py ./api/main.py
 
 # Port utilisé par FastAPI
 EXPOSE 8000

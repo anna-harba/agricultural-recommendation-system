@@ -1,5 +1,4 @@
 
-
 name: Agricultural Recommendation CI/CD
 
 on:
@@ -38,7 +37,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r api/requirements.txt
           pip install pytest httpx
 
       - name: Run unit tests
@@ -68,22 +67,22 @@ jobs:
       - name: Build FastAPI
         run: |
           docker build \
-            -f Dockerfile \
-            -t ghcr.io/anna-harba/agricultural-api:${{ github.sha }} .
+            -f api/Dockerfile \
+            -t ghcr.io/anna-harba/agricultural-api:${{ github.sha }} ./api
 
       # Construction de l'image Streamlit
       - name: Build Streamlit
         run: |
           docker build \
-            -f Dockerfile.streamlit \
-            -t ghcr.io/anna-harba/agricultural-streamlit:${{ github.sha }} .
+            -f streamlit/Dockerfile \
+            -t ghcr.io/anna-harba/agricultural-streamlit:${{ github.sha }} ./streamlit
 
       # Construction de l'image MLflow
       - name: Build MLflow
         run: |
           docker build \
-            -f Dockerfile.mlflow \
-            -t ghcr.io/anna-harba/agricultural-mlflow:${{ github.sha }} .
+            -f mlflow/Dockerfile \
+            -t ghcr.io/anna-harba/agricultural-mlflow:${{ github.sha }} ./mlflow
 
       # Sauvegarder les images Docker
       - name: Save Docker images
@@ -124,19 +123,16 @@ jobs:
 
     steps:
 
-      # Récupérer les images construites
       - name: Download Docker images
         uses: actions/download-artifact@v4
         with:
           name: docker-images
           path: docker-images
 
-      # Charger les images Docker
       - name: Load Docker images
         run: |
           docker load -i docker-images/images.tar.gz
 
-      # Connexion sécurisée à GHCR
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
@@ -144,7 +140,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Publier les trois images Docker
       - name: Publish Docker images
         run: |
           for service in api streamlit mlflow; do
