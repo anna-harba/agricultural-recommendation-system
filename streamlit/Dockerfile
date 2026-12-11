@@ -10,13 +10,13 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copier l'application
-COPY streamlit_app.py .
+COPY app.py .
 
 # Port Streamlit
 EXPOSE 8501
 
 # Démarrer l'application
-CMD ["streamlit", "run", "streamlit_app.py", \
+CMD ["streamlit", "run", "app.py", \
      "--server.address=0.0.0.0", \
      "--server.port=8501", \
      "--server.headless=true"]

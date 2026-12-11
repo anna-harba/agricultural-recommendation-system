@@ -23,7 +23,10 @@ API_URL = os.getenv(
 
 REGIONS = ["North", "South", "East", "West"]
 
-SOILS = ["Sandy", "Clay", "Loamy", "Silt", "Peaty"]
+SOILS = [
+    "Sandy", "Clay", "Loam",
+    "Silt", "Peaty", "Chalky"
+]
 
 CROPS = [
     "Wheat", "Rice", "Maize",
@@ -51,23 +54,14 @@ page = st.sidebar.radio(
 
 def agricultural_form(include_crop=True):
 
-    region = st.selectbox(
-        "Region",
-        REGIONS
-    )
+    region = st.selectbox("Region", REGIONS)
 
-    soil = st.selectbox(
-        "Soil Type",
-        SOILS
-    )
+    soil = st.selectbox("Soil Type", SOILS)
 
     if include_crop:
-        crop = st.selectbox(
-            "Crop",
-            CROPS
-        )
+        crop = st.selectbox("Crop", CROPS)
 
-    rainfall = st.number_input(
+    rainfall = st.slider(
         "Rainfall (mm)",
         min_value=0.0,
         max_value=3000.0,
@@ -75,7 +69,7 @@ def agricultural_form(include_crop=True):
         step=10.0
     )
 
-    temperature = st.number_input(
+    temperature = st.slider(
         "Temperature (°C)",
         min_value=-20.0,
         max_value=60.0,
@@ -98,7 +92,7 @@ def agricultural_form(include_crop=True):
         WEATHER
     )
 
-    days = st.number_input(
+    days = st.slider(
         "Days to Harvest",
         min_value=1,
         max_value=365,
@@ -124,6 +118,21 @@ def agricultural_form(include_crop=True):
 
 
 # ==========================================
+# AVERTISSEMENT : EXTRAPOLATION
+# ==========================================
+
+def show_data_warning(data):
+
+    if not 60 <= data["Days_to_Harvest"] <= 149:
+
+        st.warning(
+            "Days to Harvest is outside the observed "
+            "data range (60–149 days). "
+            "The prediction may be less reliable."
+        )
+
+
+# ==========================================
 # PAGE 1 : PREDICT
 # ==========================================
 
@@ -146,17 +155,14 @@ if page == "Predict":
             "Predict Yield"
         )
 
-    # Zone réservée aux résultats
     result_placeholder = st.empty()
 
     if submitted:
 
-        # Effacer l'ancien résultat
         result_placeholder.empty()
 
         try:
 
-            # Afficher un message pendant le calcul
             with result_placeholder.container():
 
                 with st.spinner("Calculating prediction..."):
@@ -172,17 +178,18 @@ if page == "Predict":
                     result = response.json()
 
                     crop = result["crop"]
+
                     predicted_yield = float(
                         result["predicted_yield"]
                     )
 
-            # Remplacer le message d'attente
             result_placeholder.empty()
 
-            # Afficher le nouveau résultat
             with result_placeholder.container():
 
-                st.success("Prediction successful!")
+                show_data_warning(data)
+
+                st.subheader("Prediction Result")
 
                 st.write(
                     f"**Selected Crop:** {crop}"
@@ -229,17 +236,14 @@ elif page == "Recommend":
             "Recommend Crop"
         )
 
-    # Zone réservée aux recommandations
     result_placeholder = st.empty()
 
     if submitted:
 
-        # Effacer l'ancienne recommandation
         result_placeholder.empty()
 
         try:
 
-            # Afficher un message pendant le calcul
             with result_placeholder.container():
 
                 with st.spinner("Generating recommendation..."):
@@ -271,15 +275,11 @@ elif page == "Recommend":
                         ascending=False
                     )
 
-            # Remplacer le message d'attente
             result_placeholder.empty()
 
-            # Afficher la nouvelle recommandation
             with result_placeholder.container():
 
-                st.success(
-                    "Recommendation generated successfully!"
-                )
+                show_data_warning(data)
 
                 st.subheader("Recommended Crop")
 
@@ -289,7 +289,7 @@ elif page == "Recommend":
 
                 st.metric(
                     "Predicted Yield (tonnes/hectare)",
-                    f"{predicted_yield:.3f}"
+                    f"{predicted_yield:.4f}"
                 )
 
                 st.subheader("Crop Ranking")
@@ -297,7 +297,14 @@ elif page == "Recommend":
                 st.dataframe(
                     predictions,
                     hide_index=True,
-                    use_container_width=True
+                    width="stretch",
+                    column_config={
+                        "Crop": "Crop",
+                        "Predicted_Yield": st.column_config.NumberColumn(
+                            "Predicted Yield (t/ha)",
+                            format="%.4f"
+                        )
+                    }
                 )
 
                 st.subheader(
@@ -305,15 +312,24 @@ elif page == "Recommend":
                 )
 
                 st.bar_chart(
-                    predictions.set_index("Crop")[
-                        "Predicted_Yield"
-                    ]
+                    predictions,
+                    x="Crop",
+                    y="Predicted_Yield",
+                    x_label="Crop",
+                    y_label="Predicted Yield (t/ha)"
+                )
+
+                st.info(
+                    "The recommended crop has the highest "
+                    "predicted yield. However, small differences "
+                    "between crops may not be agronomically "
+                    "significant."
                 )
 
                 st.caption(
                     "Recommendations are based on predicted "
-                    "yield only. Small differences between "
-                    "crops may not be agronomically significant."
+                    "yield only. Production costs, market prices "
+                    "and profitability are not included."
                 )
 
         except requests.RequestException as e:
