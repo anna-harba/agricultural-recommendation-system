@@ -59,7 +59,7 @@ services:
 
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
-      MODEL_ID: m-dd054fa0aee24a9da32ed9552036ad54
+      MODEL_ID: m-bb25edaba277456bbbe9d8b14b0a84ca
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
 

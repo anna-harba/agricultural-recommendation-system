@@ -20,7 +20,7 @@ mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
 MODEL_ID = os.getenv(
     "MODEL_ID",
-    "m-dd054fa0aee24a9da32ed9552036ad54"
+    "m-bb25edaba277456bbbe9d8b14b0a84ca"
 )
 
 
