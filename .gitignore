@@ -35,3 +35,8 @@ htmlcov/
 
 # Fichiers temporaires
 téléchargement.png
+
+# Local models and backups
+/models/
+*.bak
+*.backup
